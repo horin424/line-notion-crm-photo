@@ -109,6 +109,7 @@ function handleFollowEvent(event) {
 		Logger.log('Creating new customer for follow');
 		const res = createCustomer({
 			uid: uid,
+			name: displayName,
 			displayName: displayName,
 			pictureUrl: pictureUrl,
 			lineBlocked: false
@@ -118,6 +119,7 @@ function handleFollowEvent(event) {
 		Logger.log('Updating customer for follow');
 		const res = updateCustomer(customer.id, {
 			uid: uid,
+			name: displayName,
 			displayName: displayName,
 			pictureUrl: pictureUrl,
 			lineBlocked: false

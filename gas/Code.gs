@@ -7,8 +7,15 @@ function onFormSubmit(e) {
     // デコード済みUIDをformDataに追加
     formData.uid = decodeUid(formData.base64uid);
     Logger.log('Decoded UID: %s', formData.uid);
-    let customer = searchCustomerByUid(formData.uid);
-    Logger.log('Customer search result: %s', JSON.stringify(customer));
+    let customer = null;
+    if (formData.uid) {
+      customer = searchCustomerByUid(formData.uid);
+      Logger.log('Customer search by UID result: %s', JSON.stringify(customer));
+    }
+    if (!customer && formData.tel) {
+      customer = searchCustomerByPhone(formData.tel);
+      Logger.log('Customer search by Phone result: %s', JSON.stringify(customer));
+    }
     if (!customer) {
       customer = createCustomer(formData);
       Logger.log('Customer created: %s', JSON.stringify(customer));
@@ -16,8 +23,15 @@ function onFormSubmit(e) {
       updateCustomer(customer.id, formData);
       Logger.log('Customer updated: %s', customer.id);
     }
-    createCase(formData, customer.id);
+    // 案件作成
+    const caseRes = createCase(formData, customer.id);
     Logger.log('Case created for customerId: %s', customer.id);
+    // 案件IDプロパティ値を取得
+    const caseId = caseRes && caseRes.caseId ? caseRes.caseId : null;
+    // メール送信
+    if (formData.email && caseId) {
+      sendCustomerMail(formData, caseId);
+    }
   } catch (err) {
     Logger.log('Error in onFormSubmit: %s', err && err.message ? err.message : err);
     notifySlack("GASエラー: " + (err && err.message ? err.message : err));
@@ -52,5 +66,16 @@ function parseFormData(e) {
 function decodeUid(base64uid) {
   Logger.log('decodeUid called with: %s', base64uid);
   return Utilities.newBlob(Utilities.base64Decode(base64uid)).getDataAsString();
+}
+
+// 顧客向けメール送信
+function sendCustomerMail(formData, caseId) {
+  const subject = "【ITS写真館】ご注文（お問い合わせ）受付のお知らせ";
+  const body = `${formData.name} 様\n\nこの度はご注文（お問い合わせ）ありがとうございます。\n受付内容は下記の通りです。\n\n案件ID: ${caseId}\nお名前: ${formData.name}\nメールアドレス: ${formData.email}\n電話番号: ${formData.tel}\n撮影種別: ${formData.photoType}\nご希望日時1: ${formData.reserve1}\nご希望日時2: ${formData.reserve2}\nご希望日時3: ${formData.reserve3}\nお問い合わせ内容: ${formData.detail}\n\n今後のお問い合わせの際は「案件ID」をお伝えください。\n\nITS写真館`;
+  MailApp.sendEmail({
+    to: formData.email,
+    subject: subject,
+    body: body
+  });
 }
 

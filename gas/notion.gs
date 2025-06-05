@@ -29,6 +29,32 @@ function searchCustomerByUid(uid) {
   return null;
 }
 
+function searchCustomerByPhone(phone) {
+  if (!phone) return null;
+  const dbId = PropertiesService.getScriptProperties().getProperty('CUSTOMER_DB_ID');
+  const url = 'https://api.notion.com/v1/databases/' + dbId + '/query';
+  const payload = {
+    filter: {
+      property: '電話番号',
+      phone_number: { equals: phone }
+    }
+  };
+  const res = notionApiRequest(url, 'post', payload);
+  if (res && res.results && res.results.length > 0) {
+    // 厳密に電話番号が一致のだけ返す
+    for (const page of res.results) {
+      const telProp = page.properties['電話番号'];
+      if (
+        telProp &&
+        telProp.phone_number === phone
+      ) {
+        return { id: page.id };
+      }
+    }
+  }
+  return null;
+}
+
 function toNotionDate(str) {
   if (!str) return undefined;
   // 例: "2025/06/10 12:00:00" → "2025-06-10T12:00:00+09:00"
@@ -130,7 +156,14 @@ function createCase(data, customerId) {
   Object.keys(payload.properties).forEach(function(key){
     if(payload.properties[key] === undefined) delete payload.properties[key];
   });
-  notionApiRequest(url, 'post', payload);
+  const res = notionApiRequest(url, 'post', payload);
+  Logger.log('Notion createCase response: %s', JSON.stringify(res));
+  // 案件IDプロパティ値を取得
+  let caseId = null;
+  if (res && res.properties && res.properties['ID'] && res.properties['ID'].rich_text && res.properties['ID'].rich_text.length > 0) {
+    caseId = res.properties['ID'].rich_text[0].plain_text;
+  }
+  return { id: res ? res.id : null, caseId: caseId };
 }
 
 function notionApiRequest(url, method, payload) {
